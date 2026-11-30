@@ -66,7 +66,7 @@ class Generator extends Emit {
         : this.imports.viewQual(field.base);
   }
 
-  private rustTypeFor(field: TypeField): string {
+  private rustTypeFor(field: TypeField, ownerName: string): string {
     const dict = dictionaryOfField(field, this.typesByName);
     const entry = dict === undefined ? undefined : dictionaryEntryFields(dict);
     let base: string;
@@ -75,12 +75,13 @@ class Generator extends Emit {
     } else {
       base = this.rustPart(field);
       if (field.isArray) base = `Vec<${base}>`;
+      else if (field.base === ownerName) base = `Box<${base}>`;
     }
     return field.isNullable ? `Option<${base}>` : base;
   }
 
-  private fieldToken(field: TypeField) {
-    const rustType = this.rustTypeFor(field);
+  private fieldToken(field: TypeField, ownerName: string) {
+    const rustType = this.rustTypeFor(field, ownerName);
     const specExpr =
       field.isArray || field.isMap === true
         ? undefined
@@ -95,7 +96,9 @@ class Generator extends Emit {
   }
 
   private structFields(view: Type, expanded: Type | undefined) {
-    return emitViewFields(view, expanded, this.typesByName).map((f) => this.fieldToken(f));
+    return emitViewFields(view, expanded, this.typesByName).map((f) =>
+      this.fieldToken(f, view.name),
+    );
   }
 
   private view(

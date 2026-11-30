@@ -418,4 +418,31 @@ describe("generate datasources rust views", () => {
     assert.match(puzzleBody, /pub template_id:/);
     assert.match(puzzleBody, /pub image_id:/);
   });
+
+  it("boxes a nullable self-typed parent field", async () => {
+    const entries = await generate({
+      reader: memoryReader({
+        [TYPES_YAML]: `types:
+  - category:
+      tags: [view_type]
+      fields:
+        - id:
+            type: integer
+            is_id: true
+        - name:
+            type: string
+        - parent:
+            type: category
+            is_nullable: true
+`,
+      }),
+      settings: { "backend.datasources": "sqlite" },
+    });
+    const file = entries.find((entry) => entry.filename.endsWith("category.rs"));
+    assert.ok(file, "missing category.rs generate entry");
+    const body = "contents" in file! ? String(file.contents) : file.content;
+    assert.match(body, /pub parent: Option<Box<Category>>/);
+    assert.doesNotMatch(body, /pub parent: Option<Category>/);
+    assert.match(body, /#\[derive\([^)]*Default/);
+  });
 });
