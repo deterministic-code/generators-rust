@@ -1,13 +1,36 @@
-pub struct {{structName}};
+use datasources::{eq, ICRUDRepository, Operator, Result, Value, Where};
+use futures_util::TryStreamExt;
+use std::sync::Arc;
 
-impl {{structName}} {
-    pub fn new() -> Self {
-        Self
-    }
+pub struct {{structName}} {
+    repository: Arc<dyn ICRUDRepository<{{typeName}}>>,
 }
 
-impl Default for {{structName}} {
-    fn default() -> Self {
-        Self::new()
+impl {{structName}} {
+    pub fn new(repository: Arc<dyn ICRUDRepository<{{typeName}}>>) -> Self {
+        Self { repository }
     }
+{{#getBy}}
+    pub async fn {{method}}(&self, {{param}}: {{paramType}}) -> Result<Vec<{{typeName}}>> {
+        self.repository
+            .read_where(
+                &Where::new(Operator::equals("{{field}}", Value::from({{param}}))),
+                None,
+            )
+            .try_collect()
+            .await
+    }
+{{/getBy}}
+{{#updateBy}}
+    pub async fn {{method}}(&self, item: {{typeName}}) -> Result<{{typeName}}> {
+        self.repository.update(item.clone(), None).await?;
+        Ok(item)
+    }
+{{/updateBy}}
+{{#deleteBy}}
+    pub async fn {{method}}(&self, item: {{typeName}}) -> Result<{{typeName}}> {
+        self.repository.delete(item.clone(), None).await?;
+        Ok(item)
+    }
+{{/deleteBy}}
 }

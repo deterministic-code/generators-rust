@@ -57,8 +57,6 @@ export const generate = async (
   await ctx.reader.read(SERVICES_YAML);
   const generator = new Generator(ctx.settings);
   return generator.from(
-    await DeterministicParser(ctx.reader).parse(ctx.settings, {
-      serviceClassName: (entity) => generator.casing.serviceClassName(entity),
-    }),
+    await DeterministicParser(ctx.reader).parse(ctx.settings),
   );
 };

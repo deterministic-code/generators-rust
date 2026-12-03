@@ -37,11 +37,26 @@ types:
             is_unique: true
 `;
 
-const SERVICES_YAML = `includes:
-  - types:
-      filter: tag == "view_type"
-services:
-  - name: ReportService
+const SERVICES_YAML = `services:
+  - user:
+      tags: [crud_service]
+      types: [user]
+      methods:
+        - get_by_email:
+            input: string
+            output: user[]
+  - role:
+      tags: [crud_service]
+      types: [role]
+      methods:
+        - get_by_name:
+            input: string
+            output: role[]
+  - report:
+      tags: [custom_service]
+      class: ReportService
+      module: ./services/custom/report
+      description: Report
 `;
 
 const ROUTES_YAML = `routes:

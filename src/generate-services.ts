@@ -2,72 +2,90 @@ import { fill } from "@deterministic-code/generators-common/fill";
 import type { GenerateContext } from "@deterministic-code/generators-common/generate-context";
 import { content, type GenerateEntry } from "@deterministic-code/generators-common/generate-entry";
 import {
+  crudConvention,
+  serviceHasTag,
+} from "@deterministic-code/generators-common/spec-types";
+import {
   DeterministicParser,
   SERVICES_YAML,
-  type CustomServiceEntry,
-  type ServiceCandidate,
   type IDeterministic,
+  type ParsedService,
+  type Type,
 } from "./specification-parser.ts";
-import { isDictionaryCandidate } from "./common/dictionary-candidate.ts";
-import { customStubTmpl, genericTmpl } from "./resources/services.ts";
+import { toNative } from "./deterministic-type-converter.ts";
+import { genericTmpl } from "./resources/services.ts";
 import { Emit } from "./emit.ts";
 
-const STATUS_OK_DEFAULTS: Record<string, Record<string, string>> = {
-  HealthCheckService: {
-    check: `Ok(json!({ "status": "ok" }))`,
-  },
-};
-
-const defaultBodyFor = (serviceName: string, method: string): string => {
-  const known = STATUS_OK_DEFAULTS[serviceName]?.[method];
-  if (known !== undefined) return known;
-  return `Ok(serde_json::json!({}))`;
-};
-
-const useJsonMacro = (serviceName: string): boolean =>
-  Object.prototype.hasOwnProperty.call(STATUS_OK_DEFAULTS, serviceName);
+const CRUD_TAG = "crud_service";
+const CUSTOM_TAG = "custom_service";
 
 class Generator extends Emit {
   from(deterministic: IDeterministic): GenerateEntry[] {
-    const customs = deterministic.services.customs;
-    const generics = deterministic.services.generics.filter(
-      (c) => !isDictionaryCandidate(c),
+    const typesByName = new Map(
+      deterministic.expandedTypes.map((t) => [t.name, t]),
     );
-    return [
-      ...generics.map((c) => this.generic(c)),
-      ...customs.map((c) => this.custom(c)),
-    ];
+    return deterministic.services.services.flatMap((svc) => {
+      const kind = this.kind(svc);
+      if (kind === "skip") return [];
+      return [this.crud(svc, typesByName)];
+    });
   }
 
-  private generic(candidate: ServiceCandidate): GenerateEntry {
-    const structName = this.casing.serviceClassName(candidate.name);
+  private kind(svc: ParsedService): "crud" | "skip" {
+    const crud = serviceHasTag(svc, CRUD_TAG);
+    const custom = serviceHasTag(svc, CUSTOM_TAG);
+    if (crud && custom) {
+      throw new Error(`service '${svc.name}' has both ${CRUD_TAG} and ${CUSTOM_TAG}`);
+    }
+    if (crud) return "crud";
+    if (custom) return "skip";
+    throw new Error(
+      `service '${svc.name}': no generator for tags [${svc.tags.join(", ")}]`,
+    );
+  }
+
+  private crud(
+    svc: ParsedService,
+    typesByName: Map<string, Type>,
+  ): GenerateEntry {
+    if (svc.types.length !== 1) {
+      throw new Error(`service '${svc.name}' needs exactly one bound type`);
+    }
+    const boundName = svc.types[0]!;
+    const bound = typesByName.get(boundName);
+    if (bound === undefined) {
+      throw new Error(`service '${svc.name}': unknown type '${boundName}'`);
+    }
+    const typeName = this.casing.convertTypes(boundName);
+    const structName = this.casing.serviceClassName(svc.name);
+    const getBy: Record<string, string>[] = [];
+    let updateBy: Record<string, string> | undefined;
+    let deleteBy: Record<string, string> | undefined;
+    for (const method of svc.methods) {
+      const convention = crudConvention(method, bound);
+      const methodName = this.casing.convertFields(method.name);
+      if (convention.kind === "get_by") {
+        const field = bound.fields.find((f) => f.name === convention.field)!;
+        getBy.push({
+          method: methodName,
+          param: this.casing.convertFields(convention.field),
+          paramType: toNative(field.type),
+          field: this.casing.convertFields(convention.field),
+        });
+      } else if (convention.kind === "update_by") {
+        updateBy = { method: methodName };
+      } else {
+        deleteBy = { method: methodName };
+      }
+    }
     return content(
-      this.imports.service(candidate.name),
+      this.imports.service(svc.name),
       fill(genericTmpl, {
         structName,
-        entitySnakeLiteral: JSON.stringify(candidate.name),
-      }),
-    );
-  }
-
-  private custom(entry: CustomServiceEntry): GenerateEntry {
-    const structName = this.casing.convertTypes(entry.name);
-    const methods = entry.methods.map((method) => ({
-      rustFn: this.casing.convertFields(method),
-      body: defaultBodyFor(entry.name, method),
-    }));
-    return content(
-      this.imports.serviceCustom(entry.name, entry.module),
-      fill(customStubTmpl, {
-        structName,
-        useJsonMacro: useJsonMacro(entry.name),
-        hasMethods: methods.length > 0,
-        methods,
-        invokeArms: entry.methods.map((method) => ({
-          method,
-          rustFn: this.casing.convertFields(method),
-        })),
-        argsParam: methods.length === 0 ? "_args" : "args",
+        typeName,
+        getBy,
+        updateBy,
+        deleteBy,
       }),
     );
   }
@@ -79,8 +97,6 @@ export const generate = async (
   await ctx.reader.read(SERVICES_YAML);
   const generator = new Generator(ctx.settings);
   return generator.from(
-    await DeterministicParser(ctx.reader).parse(ctx.settings, {
-      serviceClassName: (entity) => generator.casing.serviceClassName(entity),
-    }),
+    await DeterministicParser(ctx.reader).parse(ctx.settings),
   );
 };
