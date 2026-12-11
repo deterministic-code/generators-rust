@@ -102,8 +102,8 @@
     "test": "node --experimental-strip-types --test test/*.test.ts src/common/default-casing.test.ts src/import-generator.test.ts"
   },
   "dependencies": {
-    "@deterministic-code/deterministic-generators-common": "github:deterministic-code/deterministic-generators-common#main",
-    "@deterministic-code/generators-common": "github:deterministic-code/generators-common#e5a240e41478fd52efe4a240c2d80e9da49f1557",
+    "@deterministic-code/deterministic-generators-common": "github:deterministic-code/deterministic-generators-common#32c7609ac915c5d8c5550d7d84384b301c6b06a8",
+    "@deterministic-code/generators-common": "github:deterministic-code/generators-common#ff8e789b9c08fc9a6e024bec6a91b5f41576712c",
     "@deterministic-code/generators-openapi": "github:deterministic-code/generators-openapi",
     "mustache": "^4.2.0",
     "pluralize": "^8.0.0",

@@ -39,7 +39,7 @@ const missingIdentityJson = (
 
 class Generator extends Emit {
   from(deterministic: IDeterministic): GenerateEntry[] {
-    const { generics } = deterministic.services;
+    const generics = deterministic.services.services;
     const types = datasourceTypesOf(deterministic);
     const tables = tableByName(deterministic);
     return generics
