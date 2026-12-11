@@ -1,7 +1,6 @@
 export { DeterministicParser } from "@deterministic-code/deterministic-generators-common/parser";
 export type {
   CustomRouteEntry,
-  CustomServiceEntry,
   DatasourceFieldOverlay,
   DatasourceIndex,
   DatasourceTable,
@@ -11,13 +10,13 @@ export type {
   M2mDescriptor,
   NestedRouteDescriptor,
   ParsedRoutes,
+  ParsedService,
   ParsedServices,
   RouteByField,
   RouteCandidate,
   SeedRow,
   SeedValue,
   ServiceByField,
-  ServiceCandidate,
   Type,
   TypeField,
   TypeKind,

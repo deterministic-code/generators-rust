@@ -33,7 +33,7 @@ class Generator extends Emit {
   from(deterministic: IDeterministic): GenerateEntry[] {
     const tables = tableByName(deterministic);
     const types = datasourceTypesOf(deterministic);
-    return deterministic.services.generics
+    return deterministic.services.services
       .filter((c) => !isDictionaryCandidate(c))
       .map((c) => {
         const type = types.find((t) => t.name === c.name);
